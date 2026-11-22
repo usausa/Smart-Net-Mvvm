@@ -191,6 +191,21 @@ public sealed class BusyStateTests
     //------------------------------------------------------------
 
     [Fact]
+    public void ScopeDisposeTwiceReleasesTwice()
+    {
+        var state = new BusyState();
+
+        state.Require();
+        var scope = state.Begin();
+
+        scope.Dispose();
+        Assert.True(state.IsBusy);
+
+        scope.Dispose();
+        Assert.False(state.IsBusy);
+    }
+
+    [Fact]
     public void ReleaseBelowZeroIsBusyStaysFalse()
     {
         var state = new BusyState();
