@@ -1,5 +1,7 @@
 namespace Smart.Mvvm.ViewModels;
 
+using System.Collections;
+
 public class ErrorInfoTests
 {
     //------------------------------------------------------------
@@ -292,6 +294,24 @@ public class ErrorInfoTests
         var errors = info.GetErrors("Missing");
 
         Assert.Empty(errors);
+    }
+
+    [Fact]
+    public void GetErrorsNonGenericEnumeratorStopsAfterClear()
+    {
+        using var info = new ErrorInfo();
+        info.AddError("Name", "err1");
+        info.AddError("Name", "err2");
+
+        var count = 0;
+        foreach (var error in (IEnumerable)info.GetErrors("Name"))
+        {
+            Assert.Equal("err1", error);
+            info.ClearErrors("Name");
+            count++;
+        }
+
+        Assert.Equal(1, count);
     }
 
     //------------------------------------------------------------

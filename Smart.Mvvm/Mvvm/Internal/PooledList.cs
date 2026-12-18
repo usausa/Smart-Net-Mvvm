@@ -126,23 +126,21 @@ public sealed class PooledList<T> : IReadOnlyList<T>, IDisposable
 
     private sealed class EnumeratorObject : IEnumerator
     {
-        private readonly T[] items;
-        private readonly int count;
+        private readonly PooledList<T> list;
         private int index;
 
         public EnumeratorObject(PooledList<T> list)
         {
-            items = list.items;
-            count = list.size;
+            this.list = list;
             index = -1;
         }
 
-        public object? Current => items[index];
+        public object? Current => list.items[index];
 
         public bool MoveNext()
         {
             var next = index + 1;
-            if ((uint)next < (uint)count)
+            if ((uint)next < (uint)list.size)
             {
                 index = next;
                 return true;
