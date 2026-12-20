@@ -11,27 +11,66 @@ public sealed class Disposables : IDisposable
 
     private PooledList<IDisposable>? disposables;
 
+    private bool disposed;
+
+    internal static Disposables Closed { get; } = new() { disposed = true };
+
     private int Count => disposables?.Count ?? 0;
 
     public void Dispose()
     {
-        var localDisposables = disposables;
-        if (localDisposables is not null)
+        if (disposed)
         {
-            // ReSharper disable once ForCanBeConvertedToForeach
-            for (var i = 0; i < localDisposables.Count; i++)
-            {
-                localDisposables[i].Dispose();
-            }
+            return;
+        }
 
+        disposed = true;
+        var localDisposables = disposables;
+        if (localDisposables is null)
+        {
+            return;
+        }
+
+        disposables = null;
+        try
+        {
+            DisposeFrom(localDisposables, 0);
+        }
+        finally
+        {
             localDisposables.Dispose();
-            disposables = null;
         }
     }
 
     public void Add(IDisposable disposable)
     {
+        if (disposed)
+        {
+            disposable.Dispose();
+            return;
+        }
+
         disposables ??= new PooledList<IDisposable>(DefaultCapacity);
         disposables.Add(disposable);
+    }
+
+    private static void DisposeFrom(PooledList<IDisposable> list, int start)
+    {
+        for (var i = start; i < list.Count; i++)
+        {
+            var completed = false;
+            try
+            {
+                list[i].Dispose();
+                completed = true;
+            }
+            finally
+            {
+                if (!completed)
+                {
+                    DisposeFrom(list, i + 1);
+                }
+            }
+        }
     }
 }

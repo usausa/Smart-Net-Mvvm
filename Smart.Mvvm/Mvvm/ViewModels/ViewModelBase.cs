@@ -69,10 +69,16 @@ public abstract class ViewModelBase : ObservableObject, IDisposable
         if (disposing)
         {
             // Release managed resources
-            disposables?.Dispose();
-            disposables = null;
-
-            Errors.Dispose();
+            var localDisposables = disposables;
+            disposables = Disposables.Closed;
+            try
+            {
+                localDisposables?.Dispose();
+            }
+            finally
+            {
+                Errors.Dispose();
+            }
         }
 
         // Release unmanaged resources
