@@ -331,6 +331,19 @@ public sealed class ObservableView<T> : IReadOnlyList<T>, IList, INotifyCollecti
             return;
         }
 
+        deferCount++;
+        try
+        {
+            ApplyChanges(desired);
+        }
+        finally
+        {
+            EndDefer();
+        }
+    }
+
+    private void ApplyChanges(List<T> desired)
+    {
         var next = new int[desired.Count];
         var first = new Dictionary<T, int>(desired.Count, itemComparer);
         for (var i = desired.Count - 1; i >= 0; i--)
@@ -500,13 +513,22 @@ public sealed class ObservableView<T> : IReadOnlyList<T>, IList, INotifyCollecti
     {
         var count = view.Count;
         view = Build();
-        if (count != view.Count)
-        {
-            PropertyChanged?.Invoke(this, CollectionEventArgs.CountChanged);
-        }
 
-        PropertyChanged?.Invoke(this, CollectionEventArgs.IndexerChanged);
-        CollectionChanged?.Invoke(this, CollectionEventArgs.Reset);
+        deferCount++;
+        try
+        {
+            if (count != view.Count)
+            {
+                PropertyChanged?.Invoke(this, CollectionEventArgs.CountChanged);
+            }
+
+            PropertyChanged?.Invoke(this, CollectionEventArgs.IndexerChanged);
+            CollectionChanged?.Invoke(this, CollectionEventArgs.Reset);
+        }
+        finally
+        {
+            EndDefer();
+        }
     }
 
     private sealed class DeferScope : IDisposable

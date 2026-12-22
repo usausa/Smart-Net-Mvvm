@@ -616,6 +616,95 @@ public sealed class ObservableViewTests
     }
 
     [Fact]
+    public void AppliesSourceChangeByHandlerWhileFiltering()
+    {
+        // Arrange
+        var source = Source(1, 2, 3, 4, 5);
+        var first = source[0];
+        using var view = new ObservableView<Item>(source);
+        view.CollectionChanged += (_, _) => source.Remove(first);
+        var replica = new Replica<Item>(view);
+
+        // Act
+        view.Filter = static x => x.Value is 1 or 5;
+
+        // Assert
+        Assert.Equal([5], view.Select(static x => x.Value));
+        Assert.Equal(view, replica.Items);
+    }
+
+    [Fact]
+    public void RaisesSourceChangeByHandlerAfterAdd()
+    {
+        // Arrange
+        var source = Source(1, 2);
+        using var view = new ObservableView<Item>(source);
+        view.CollectionChanged += (_, e) =>
+        {
+            if (e.Action == NotifyCollectionChangedAction.Add)
+            {
+                source.RemoveAt(0);
+            }
+        };
+        var replica = new Replica<Item>(view);
+
+        // Act
+        source.Add(new Item(3));
+
+        // Assert
+        Assert.Equal([NotifyCollectionChangedAction.Add, NotifyCollectionChangedAction.Remove], replica.Actions);
+        Assert.Equal([2, 3], view.Select(static x => x.Value));
+        Assert.Equal(view, replica.Items);
+    }
+
+    [Fact]
+    public void RaisesSourceChangeByHandlerAfterReset()
+    {
+        // Arrange
+        var source = Source(1, 2);
+        using var view = new ObservableView<Item>(source);
+        view.CollectionChanged += (_, e) =>
+        {
+            if (e.Action == NotifyCollectionChangedAction.Reset)
+            {
+                source.Add(new Item(3));
+            }
+        };
+        var replica = new Replica<Item>(view);
+
+        // Act
+        source.Clear();
+
+        // Assert
+        Assert.Equal([NotifyCollectionChangedAction.Reset, NotifyCollectionChangedAction.Add], replica.Actions);
+        Assert.Equal([3], view.Select(static x => x.Value));
+        Assert.Equal(view, replica.Items);
+    }
+
+    [Fact]
+    public void KeepsTrackingAfterHandlerThrows()
+    {
+        // Arrange
+        var source = Source(1);
+        using var view = new ObservableView<Item>(source);
+        view.CollectionChanged += Fail;
+        Assert.Throws<InvalidOperationException>(() => source.Add(new Item(2)));
+        Assert.Throws<InvalidOperationException>(source.Clear);
+        view.CollectionChanged -= Fail;
+        var replica = new Replica<Item>(view);
+
+        // Act
+        source.Add(new Item(3));
+
+        // Assert
+        Assert.Equal([NotifyCollectionChangedAction.Add], replica.Actions);
+        Assert.Equal([3], view.Select(static x => x.Value));
+        Assert.Equal(view, replica.Items);
+
+        static void Fail(object? sender, NotifyCollectionChangedEventArgs e) => throw new InvalidOperationException();
+    }
+
+    [Fact]
     public void IsReadOnlyList()
     {
         // Arrange
