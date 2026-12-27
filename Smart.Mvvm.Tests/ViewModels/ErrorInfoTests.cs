@@ -520,4 +520,22 @@ public class ErrorInfoTests
 
         Assert.Equal(["again"], info.GetErrors("Name"));
     }
+
+    //------------------------------------------------------------
+    // Dispose
+    //------------------------------------------------------------
+
+    [Fact]
+    public void DisposeSetsHasErrorFalseWithoutNotification()
+    {
+        var info = new ErrorInfo();
+        info.AddError("Name", "err");
+        var notified = 0;
+        info.PropertyChanged += (_, _) => notified++;
+
+        info.Dispose();
+
+        Assert.False(info.HasError);
+        Assert.Equal(0, notified);
+    }
 }

@@ -37,6 +37,7 @@ public sealed class ErrorInfo : ObservableObject, IDisposable
             }
 
             errors.Clear();
+            hasError = false;
         }
     }
 
