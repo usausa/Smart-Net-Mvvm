@@ -40,16 +40,10 @@ public sealed class ObservablePropertyGenerator : IIncrementalGenerator
                 static (context, _) => GetPropertyModel(context))
             .Collect();
 
-        var treeProvider = context.ForAttributeWithMetadataNameSyntaxTrees(
-            AttributeName,
-            static (syntax, _) => IsPropertySyntax(syntax));
-
-        context.RegisterSourceOutput(
-            propertyProvider.Combine(treeProvider),
-            static (context, provider) => ReportDiagnostics(context, provider.Left, provider.Right));
+        context.ReportDiagnostics(propertyProvider.SelectMany(static (properties, _) => SelectDiagnostics(properties)));
 
         var types = propertyProvider.SelectMany(static (properties, _) => SelectTypes(properties));
-        context.RegisterImplementationSourceOutput(types, static (context, type) => Execute(context, type));
+        context.RegisterSourceOutput(types, static (context, type) => Execute(context, type));
     }
 
     // ------------------------------------------------------------
@@ -121,7 +115,7 @@ public sealed class ObservablePropertyGenerator : IIncrementalGenerator
                 return Results.Error<PropertyModel>(new DiagnosticInfo(Diagnostics.PartialContainingTypeRequired, syntax.Identifier.GetLocation(), containingType.Name));
             }
 
-            containingTypes = [$"{containingType.GetDeclarationKeyword()} {containingType.GetClassName()}"];
+            containingTypes = [$"{containingType.GetDeclarationKeyword()} {containingType.GetDeclarationName()}"];
             typeKey = containingType.MetadataName;
         }
         else
@@ -139,7 +133,7 @@ public sealed class ObservablePropertyGenerator : IIncrementalGenerator
                     return Results.Error<PropertyModel>(new DiagnosticInfo(Diagnostics.PartialContainingTypeRequired, syntax.Identifier.GetLocation(), type.Name));
                 }
 
-                containingTypes[i] = $"{type.GetDeclarationKeyword()} {type.GetClassName()}";
+                containingTypes[i] = $"{type.GetDeclarationKeyword()} {type.GetDeclarationName()}";
                 keyParts[i] = type.MetadataName;
             }
 
@@ -263,9 +257,9 @@ public sealed class ObservablePropertyGenerator : IIncrementalGenerator
     // Generator
     // ------------------------------------------------------------
 
-    private static void ReportDiagnostics(SourceProductionContext context, ImmutableArray<Result<PropertyModel>> properties, ImmutableArray<SyntaxTree> trees)
+    private static IEnumerable<DiagnosticInfo> SelectDiagnostics(ImmutableArray<Result<PropertyModel>> properties)
     {
-        var diagnostics = properties.SelectError().ToList();
+        var diagnostics = properties.SelectDiagnostics().ToList();
 
         foreach (var group in properties.SelectValue().GroupBy(static x => new { x.Namespace, x.TypeKey }))
         {
@@ -280,7 +274,9 @@ public sealed class ObservablePropertyGenerator : IIncrementalGenerator
             }
         }
 
-        context.ReportDiagnostics(diagnostics.Concat(FindHintNameCollisions(properties).Values).Distinct(), trees);
+        return diagnostics
+            .Concat(FindHintNameCollisions(properties).Values.Select(static x => new DiagnosticInfo(Diagnostics.HintNameCollision, null, x.Item.TypeName, x.Other.TypeName)))
+            .Distinct();
     }
 
     private static ImmutableArray<TypeModel> SelectTypes(ImmutableArray<Result<PropertyModel>> properties)
@@ -293,25 +289,8 @@ public sealed class ObservablePropertyGenerator : IIncrementalGenerator
             .ToImmutableArray();
     }
 
-    private static Dictionary<string, DiagnosticInfo> FindHintNameCollisions(ImmutableArray<Result<PropertyModel>> properties)
-    {
-        var collisions = new Dictionary<string, DiagnosticInfo>(StringComparer.Ordinal);
-        var firsts = new Dictionary<string, (string HintName, string TypeName)>(StringComparer.OrdinalIgnoreCase);
-        foreach (var property in properties.SelectValue().OrderBy(static x => GetHintName(x.Namespace, x.TypeKey), StringComparer.Ordinal))
-        {
-            var hintName = GetHintName(property.Namespace, property.TypeKey);
-            if (!firsts.TryGetValue(hintName, out var first))
-            {
-                firsts.Add(hintName, (hintName, property.TypeName));
-            }
-            else if ((first.HintName != hintName) && !collisions.ContainsKey(hintName))
-            {
-                collisions.Add(hintName, new DiagnosticInfo(Diagnostics.HintNameCollision, (Location?)null, property.TypeName, first.TypeName));
-            }
-        }
-
-        return collisions;
-    }
+    private static IReadOnlyDictionary<string, (PropertyModel Item, PropertyModel Other)> FindHintNameCollisions(ImmutableArray<Result<PropertyModel>> properties) =>
+        HintNameBuilder.FindCollisions(properties.SelectValue(), static x => GetHintName(x.Namespace, x.TypeKey));
 
     private static string GetHintName(string ns, string typeKey) =>
         HintNameBuilder.Build(ns, typeKey);
@@ -320,7 +299,7 @@ public sealed class ObservablePropertyGenerator : IIncrementalGenerator
     {
         context.CancellationToken.ThrowIfCancellationRequested();
 
-        var builder = new SourceBuilder();
+        using var builder = new SourceBuilder();
         BuildSource(builder, model.Properties.ToList());
 
         context.AddSource(GetHintName(model.Namespace, model.TypeKey), builder);

@@ -121,6 +121,21 @@ public sealed class DeclarationTests
     }
 
     // ------------------------------------------------------------
+    // Output
+    // ------------------------------------------------------------
+
+    [Fact]
+    public void UserCodeCompilesWithoutImplementationOutput()
+    {
+        const string source = """
+            #nullable enable
+            using Smart.Mvvm;
+            """ + ValidViewModel;
+
+        Assert.Empty(GeneratorTestHelper.GetProblemIdsWithoutImplementationOutput(source));
+    }
+
+    // ------------------------------------------------------------
     // Diagnostics
     // ------------------------------------------------------------
 
