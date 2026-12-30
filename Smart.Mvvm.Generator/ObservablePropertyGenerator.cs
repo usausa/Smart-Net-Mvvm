@@ -24,6 +24,7 @@ public sealed class ObservablePropertyGenerator : IIncrementalGenerator
 
     private const string ObservableObjectName = "Smart.Mvvm.ObservableObject";
     private const string ViewModelBaseName = "Smart.Mvvm.ViewModels.ViewModelBase";
+    private const string ReactiveObservableName = "System.Reactive.Linq.Observable";
     private const string TriggerMethodName = "RaisePropertyChanged";
 
     // ------------------------------------------------------------
@@ -70,6 +71,12 @@ public sealed class ObservablePropertyGenerator : IIncrementalGenerator
         if (!symbol.IsPartialDefinition || (symbol.PartialImplementationPart is not null) || symbol.IsStatic)
         {
             return Results.Error<PropertyModel>(new DiagnosticInfo(Diagnostics.InvalidPropertyDefinition, syntax.Identifier.GetLocation(), symbol.Name));
+        }
+
+        // Validate language version
+        if (((CSharpParseOptions)syntax.SyntaxTree.Options).LanguageVersion < LanguageVersion.CSharp14)
+        {
+            return Results.Error<PropertyModel>(new DiagnosticInfo(Diagnostics.LanguageVersionNotSupported, syntax.Identifier.GetLocation(), symbol.Name));
         }
 
         string? getter = null;
@@ -140,7 +147,26 @@ public sealed class ObservablePropertyGenerator : IIncrementalGenerator
             typeKey = String.Join(".", keyParts);
         }
 
-        return Results.Success(new PropertyModel(
+        // Validate options
+        List<DiagnosticInfo>? diagnostics = null;
+        if (isViewModel && (!isReactive || !isViewModelBase))
+        {
+            // The ViewModel option only produces Subscribe methods, which require the Reactive option
+            diagnostics = [CreateOptionDiagnostic(Diagnostics.ViewModelOptionRequiresReactive)];
+        }
+
+        if (isReactive && !HasReactiveReference(context.SemanticModel.Compilation))
+        {
+            (diagnostics ??= []).Add(CreateOptionDiagnostic(Diagnostics.ReactiveReferenceRequired));
+            isReactive = false;
+        }
+
+        DiagnosticInfo CreateOptionDiagnostic(DiagnosticDescriptor descriptor) =>
+            optionLocation is not null
+                ? new DiagnosticInfo(descriptor, optionLocation, optionOwner)
+                : new DiagnosticInfo(descriptor, containingType.Locations.FirstOrDefault(), containingType.ToDisplayString());
+
+        var model = new PropertyModel(
             ns,
             typeKey,
             new EquatableArray<string>(containingTypes),
@@ -148,17 +174,21 @@ public sealed class ObservablePropertyGenerator : IIncrementalGenerator
             isReactive,
             isViewModel,
             isViewModelBase,
-            optionOwner,
-            optionLocation,
             containingType.ToDisplayString(),
-            containingType.Locations.FirstOrDefault() is { } typeLocation ? LocationInfo.CreateFrom(typeLocation) : null,
             symbol.GetImplementationSignature(syntax),
             symbol.Type.ToDisplayString(SymbolDisplayFormats.FullyQualifiedNullable),
             symbol.Name,
             getter,
             setter,
-            new EquatableArray<string>(notifyAlso)));
+            new EquatableArray<string>(notifyAlso));
+        return diagnostics is null
+            ? Results.Success(model)
+            : new Result<PropertyModel>(model, new EquatableArray<DiagnosticInfo>(diagnostics));
     }
+
+    private static bool HasReactiveReference(Compilation compilation) =>
+        (compilation.GetTypeByMetadataName(ReactiveObservableName) is not null) ||
+        !compilation.GetTypesByMetadataName(ReactiveObservableName).IsEmpty;
 
     private static bool IsPartialType(INamedTypeSymbol symbol)
     {
@@ -257,27 +287,10 @@ public sealed class ObservablePropertyGenerator : IIncrementalGenerator
     // Generator
     // ------------------------------------------------------------
 
-    private static IEnumerable<DiagnosticInfo> SelectDiagnostics(ImmutableArray<Result<PropertyModel>> properties)
-    {
-        var diagnostics = properties.SelectDiagnostics().ToList();
-
-        foreach (var group in properties.SelectValue().GroupBy(static x => new { x.Namespace, x.TypeKey }))
-        {
-            var model = group.First();
-
-            // The ViewModel option only produces Subscribe methods, which require the Reactive option
-            if (model.IsViewModel && (!model.IsReactive || !model.IsViewModelBase))
-            {
-                diagnostics.Add(model.OptionLocation is not null
-                    ? new DiagnosticInfo(Diagnostics.ViewModelOptionRequiresReactive, model.OptionLocation, model.OptionOwner)
-                    : new DiagnosticInfo(Diagnostics.ViewModelOptionRequiresReactive, model.TypeLocation, model.TypeName));
-            }
-        }
-
-        return diagnostics
+    private static IEnumerable<DiagnosticInfo> SelectDiagnostics(ImmutableArray<Result<PropertyModel>> properties) =>
+        properties.SelectDiagnostics()
             .Concat(FindHintNameCollisions(properties).Values.Select(static x => new DiagnosticInfo(Diagnostics.HintNameCollision, null, x.Item.TypeName, x.Other.TypeName)))
             .Distinct();
-    }
 
     private static ImmutableArray<TypeModel> SelectTypes(ImmutableArray<Result<PropertyModel>> properties)
     {

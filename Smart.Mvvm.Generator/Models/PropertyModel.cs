@@ -12,10 +12,7 @@ internal sealed record PropertyModel(
     bool IsReactive,
     bool IsViewModel,
     bool IsViewModelBase,
-    string OptionOwner,
-    LocationInfo? OptionLocation,
     string TypeName,
-    LocationInfo? TypeLocation,
     // Property signature
     string Signature,
     string PropertyType,

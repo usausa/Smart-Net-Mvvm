@@ -1,5 +1,7 @@
 namespace Smart.Mvvm.Generator.Tests;
 
+using Microsoft.CodeAnalysis.CSharp;
+
 public sealed class DiagnosticTests
 {
     [Fact]
@@ -284,6 +286,63 @@ public sealed class DiagnosticTests
             }
             """;
 
+        Assert.Empty(GeneratorTestHelper.GetProblemIds(source));
+    }
+
+    [Fact]
+    public void Smv0007LanguageVersionWithoutFieldKeywordEmitsDiagnostic()
+    {
+        const string source =
+            """
+            using Smart.Mvvm;
+
+            public sealed partial class MyVm : ObservableObject
+            {
+                [ObservableProperty]
+                public partial int Count { get; set; }
+            }
+            """;
+
+        Assert.Equal(["CS9248", "SMV0007"], GeneratorTestHelper.GetProblemIdsWithLanguageVersion(LanguageVersion.CSharp13, source).Order());
+        Assert.Empty(GeneratorTestHelper.GetProblemIdsWithLanguageVersion(LanguageVersion.CSharp14, source));
+        Assert.Empty(GeneratorTestHelper.GetProblemIdsWithLanguageVersion(LanguageVersion.Preview, source));
+    }
+
+    [Theory]
+    [InlineData("Reactive = true", "ViewModelBase")]
+    [InlineData("Reactive = true, ViewModel = true", "ViewModelBase")]
+    [InlineData("Reactive = true", "ObservableObject")]
+    public void Smv0008ReactiveOptionWithoutReferenceEmitsDiagnostic(string option, string baseType)
+    {
+        var source =
+            $$"""
+            using Smart.Mvvm;
+            using Smart.Mvvm.ViewModels;
+
+            [ObservableGeneratorOption({{option}})]
+            public partial class BaseVm : {{baseType}}
+            {
+                [ObservableProperty]
+                public partial int Count { get; set; }
+
+                [ObservableProperty]
+                public partial int Total { get; set; }
+            }
+
+            public sealed partial class MyVm : BaseVm
+            {
+                [ObservableProperty]
+                public partial int Index { get; set; }
+            }
+            """;
+
+        var (problems, generated) = GeneratorTestHelper.RunWithoutReactive(source);
+
+        var diagnostic = Assert.Single(problems);
+        Assert.Equal("SMV0008", diagnostic.Id);
+        Assert.Equal($"ObservableGeneratorOption({option})", source.Substring(diagnostic.Location.SourceSpan.Start, diagnostic.Location.SourceSpan.Length));
+        Assert.Contains("partial int Index", generated, StringComparison.Ordinal);
+        Assert.DoesNotContain("Observe", generated, StringComparison.Ordinal);
         Assert.Empty(GeneratorTestHelper.GetProblemIds(source));
     }
 }

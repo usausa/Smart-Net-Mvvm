@@ -33,6 +33,30 @@ public sealed class PipelineCacheTests
         }
         """;
 
+    private const string ReactiveSource =
+        """
+        using Smart.Mvvm;
+
+        [ObservableGeneratorOption(Reactive = true)]
+        public partial class MyViewModel : ObservableObject
+        {
+            [ObservableProperty]
+            public partial string Name { get; set; }
+        }
+        """;
+
+    private const string DiagnosticSource =
+        """
+        using Smart.Mvvm;
+
+        [ObservableGeneratorOption(ViewModel = true)]
+        public partial class MyViewModel : ObservableObject
+        {
+            [ObservableProperty]
+            public partial string Name { get; set; }
+        }
+        """;
+
     // ------------------------------------------------------------
     // Cache
     // ------------------------------------------------------------
@@ -47,6 +71,30 @@ public sealed class PipelineCacheTests
         Assert.Equal(result.FirstGeneratedText, result.SecondGeneratedText);
         Assert.NotEmpty(result.OutputReasons);
         Assert.DoesNotContain(result.OutputReasons, static x => x.IsChanged());
+    }
+
+    [Theory]
+    [InlineData(Source)]
+    [InlineData(ReactiveSource)]
+    public void EditAboveKeepsCodeCached(string source)
+    {
+        // Arrange & Act
+        var result = GeneratorTestHelper.RunIncrementalEdit(source, "\n" + source);
+
+        // Assert
+        Assert.NotEmpty(result.OutputReasons);
+        Assert.DoesNotContain(result.OutputReasons, static x => x.IsChanged());
+    }
+
+    [Fact]
+    public void EditAboveDiagnosticKeepsCodeCached()
+    {
+        // Arrange & Act
+        var result = GeneratorTestHelper.RunIncrementalEdit(DiagnosticSource, "\n" + DiagnosticSource);
+
+        // Assert
+        Assert.Single(result.OutputReasons, static x => x.IsChanged());
+        Assert.Same(result.FirstResult.Results.Single().GeneratedSources.Single().SourceText, result.SecondResult.Results.Single().GeneratedSources.Single().SourceText);
     }
 
     [Fact]

@@ -58,4 +58,22 @@ internal static class Diagnostics
         category: "Usage",
         defaultSeverity: DiagnosticSeverity.Warning,
         isEnabledByDefault: true);
+
+    public static DiagnosticDescriptor LanguageVersionNotSupported { get; } = new(
+        id: "SMV0007",
+        title: "C# 14 or later is required",
+        messageFormat: "[ObservableProperty] requires C# 14 or later for the field keyword. property=[{0}]",
+        category: "Usage",
+        defaultSeverity: DiagnosticSeverity.Error,
+        isEnabledByDefault: true,
+        customTags: DiagnosticTags.NotSuppressible);
+
+    public static DiagnosticDescriptor ReactiveReferenceRequired { get; } = new(
+        id: "SMV0008",
+        title: "System.Reactive is required",
+        messageFormat: "Reactive option requires a reference to System.Reactive, and the Observe methods are not generated. type=[{0}]",
+        category: "Usage",
+        defaultSeverity: DiagnosticSeverity.Error,
+        isEnabledByDefault: true,
+        customTags: DiagnosticTags.NotSuppressible);
 }

@@ -27,7 +27,7 @@
   <PropertyGroup>
     <PackageId>Usa.Smart.Mvvm</PackageId>
     <Title>Smart.Mvvm</Title>
-    <Description>Smart navigation library</Description>
+    <Description>MVVM helper library</Description>
     <PackageTags>smart mvvm</PackageTags>
   </PropertyGroup>
 
