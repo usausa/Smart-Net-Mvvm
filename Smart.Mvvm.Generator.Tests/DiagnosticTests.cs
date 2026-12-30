@@ -43,7 +43,26 @@ public sealed class DiagnosticTests
     }
 
     [Fact]
-    public void Smv0002PropertyWithoutSetterEmitsDiagnostic()
+    public void Smv0002LanguageVersionWithoutFieldKeywordEmitsDiagnostic()
+    {
+        const string source =
+            """
+            using Smart.Mvvm;
+
+            public sealed partial class MyVm : ObservableObject
+            {
+                [ObservableProperty]
+                public partial int Count { get; set; }
+            }
+            """;
+
+        Assert.Equal(["CS9248", "SMV0002"], GeneratorTestHelper.GetProblemIdsWithLanguageVersion(LanguageVersion.CSharp13, source).Order());
+        Assert.Empty(GeneratorTestHelper.GetProblemIdsWithLanguageVersion(LanguageVersion.CSharp14, source));
+        Assert.Empty(GeneratorTestHelper.GetProblemIdsWithLanguageVersion(LanguageVersion.Preview, source));
+    }
+
+    [Fact]
+    public void Smv0003PropertyWithoutSetterEmitsDiagnostic()
     {
         const string source =
             """
@@ -58,11 +77,11 @@ public sealed class DiagnosticTests
 
         var diagnostics = GeneratorTestHelper.GetDiagnostics(source);
 
-        Assert.Contains(diagnostics, d => d.Id == "SMV0002");
+        Assert.Contains(diagnostics, d => d.Id == "SMV0003");
     }
 
     [Fact]
-    public void Smv0003ClassNotExtendingObservableObjectEmitsDiagnostic()
+    public void Smv0004ClassNotExtendingObservableObjectEmitsDiagnostic()
     {
         const string source =
             """
@@ -77,11 +96,11 @@ public sealed class DiagnosticTests
 
         var diagnostics = GeneratorTestHelper.GetDiagnostics(source);
 
-        Assert.Contains(diagnostics, d => d.Id == "SMV0003");
+        Assert.Contains(diagnostics, d => d.Id == "SMV0004");
     }
 
     [Fact]
-    public void Smv0004NonPartialContainingTypeEmitsDiagnostic()
+    public void Smv0005NonPartialContainingTypeEmitsDiagnostic()
     {
         const string source =
             """
@@ -99,11 +118,11 @@ public sealed class DiagnosticTests
 
         var diagnostics = GeneratorTestHelper.GetDiagnostics(source);
 
-        Assert.Contains(diagnostics, d => d.Id == "SMV0004");
+        Assert.Contains(diagnostics, d => d.Id == "SMV0005");
     }
 
     [Fact]
-    public void Smv0004AllPartialContainingTypesEmitsNoDiagnostic()
+    public void Smv0005AllPartialContainingTypesEmitsNoDiagnostic()
     {
         const string source =
             """
@@ -121,11 +140,11 @@ public sealed class DiagnosticTests
 
         var diagnostics = GeneratorTestHelper.GetDiagnostics(source);
 
-        Assert.DoesNotContain(diagnostics, d => d.Id == "SMV0004");
+        Assert.DoesNotContain(diagnostics, d => d.Id == "SMV0005");
     }
 
     [Fact]
-    public void Smv0004FileLocalTypeEmitsDiagnostic()
+    public void Smv0005FileLocalTypeEmitsDiagnostic()
     {
         const string source =
             """
@@ -140,33 +159,7 @@ public sealed class DiagnosticTests
 
         var diagnostics = GeneratorTestHelper.GetDiagnostics(source);
 
-        Assert.Contains(diagnostics, d => d.Id == "SMV0004");
-    }
-
-    [Fact]
-    public void Smv0005CaseOnlyTypeNamesGenerateTheFirstOnly()
-    {
-        const string source =
-            """
-            using Smart.Mvvm;
-
-            public sealed partial class Model : ObservableObject
-            {
-                [ObservableProperty]
-                public partial string Title { get; set; }
-            }
-
-            public sealed partial class model : ObservableObject
-            {
-                [ObservableProperty]
-                public partial string Title { get; set; }
-            }
-            """;
-
-        var problems = GeneratorTestHelper.GetProblemIds(source);
-
-        Assert.Contains("SMV0005", problems);
-        Assert.DoesNotContain("CS8785", problems);
+        Assert.Contains(diagnostics, d => d.Id == "SMV0005");
     }
 
     [Fact]
@@ -289,30 +282,11 @@ public sealed class DiagnosticTests
         Assert.Empty(GeneratorTestHelper.GetProblemIds(source));
     }
 
-    [Fact]
-    public void Smv0007LanguageVersionWithoutFieldKeywordEmitsDiagnostic()
-    {
-        const string source =
-            """
-            using Smart.Mvvm;
-
-            public sealed partial class MyVm : ObservableObject
-            {
-                [ObservableProperty]
-                public partial int Count { get; set; }
-            }
-            """;
-
-        Assert.Equal(["CS9248", "SMV0007"], GeneratorTestHelper.GetProblemIdsWithLanguageVersion(LanguageVersion.CSharp13, source).Order());
-        Assert.Empty(GeneratorTestHelper.GetProblemIdsWithLanguageVersion(LanguageVersion.CSharp14, source));
-        Assert.Empty(GeneratorTestHelper.GetProblemIdsWithLanguageVersion(LanguageVersion.Preview, source));
-    }
-
     [Theory]
     [InlineData("Reactive = true", "ViewModelBase")]
     [InlineData("Reactive = true, ViewModel = true", "ViewModelBase")]
     [InlineData("Reactive = true", "ObservableObject")]
-    public void Smv0008ReactiveOptionWithoutReferenceEmitsDiagnostic(string option, string baseType)
+    public void Smv0007ReactiveOptionWithoutReferenceEmitsDiagnostic(string option, string baseType)
     {
         var source =
             $$"""
@@ -339,10 +313,36 @@ public sealed class DiagnosticTests
         var (problems, generated) = GeneratorTestHelper.RunWithoutReactive(source);
 
         var diagnostic = Assert.Single(problems);
-        Assert.Equal("SMV0008", diagnostic.Id);
+        Assert.Equal("SMV0007", diagnostic.Id);
         Assert.Equal($"ObservableGeneratorOption({option})", source.Substring(diagnostic.Location.SourceSpan.Start, diagnostic.Location.SourceSpan.Length));
         Assert.Contains("partial int Index", generated, StringComparison.Ordinal);
         Assert.DoesNotContain("Observe", generated, StringComparison.Ordinal);
         Assert.Empty(GeneratorTestHelper.GetProblemIds(source));
+    }
+
+    [Fact]
+    public void Smv0008CaseOnlyTypeNamesGenerateTheFirstOnly()
+    {
+        const string source =
+            """
+            using Smart.Mvvm;
+
+            public sealed partial class Model : ObservableObject
+            {
+                [ObservableProperty]
+                public partial string Title { get; set; }
+            }
+
+            public sealed partial class model : ObservableObject
+            {
+                [ObservableProperty]
+                public partial string Title { get; set; }
+            }
+            """;
+
+        var problems = GeneratorTestHelper.GetProblemIds(source);
+
+        Assert.Contains("SMV0008", problems);
+        Assert.DoesNotContain("CS8785", problems);
     }
 }
