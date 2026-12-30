@@ -119,7 +119,7 @@ public sealed class ObservableView<T> : IReadOnlyList<T>, IList, INotifyCollecti
 
     void ICollection.CopyTo(Array array, int index) => ((ICollection)view).CopyTo(array, index);
 
-    public void ObserveProperty(string propertyName)
+    public void ObserveItem(string propertyName)
     {
         if (observedProperties.Add(propertyName) && (observedProperties.Count == 1))
         {

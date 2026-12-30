@@ -290,7 +290,7 @@ public sealed class ObservableViewTests
     }
 
     //------------------------------------------------------------
-    // ObserveProperty
+    // ObserveItem
     //------------------------------------------------------------
 
     [Fact]
@@ -301,7 +301,7 @@ public sealed class ObservableViewTests
         using var view = new ObservableView<Item>(source);
         view.Filter = static x => x.Value > 1;
         view.Comparer = Ascending;
-        view.ObserveProperty(nameof(Item.Value));
+        view.ObserveItem(nameof(Item.Value));
         var replica = new Replica<Item>(view);
 
         // Act
@@ -320,7 +320,7 @@ public sealed class ObservableViewTests
         var source = Source(1, 2);
         using var view = new ObservableView<Item>(source);
         view.Comparer = Ascending;
-        view.ObserveProperty(nameof(Item.Value));
+        view.ObserveItem(nameof(Item.Value));
         var replica = new Replica<Item>(view);
 
         // Act
@@ -337,7 +337,7 @@ public sealed class ObservableViewTests
         var source = Source(1, 5, 9);
         using var view = new ObservableView<Item>(source);
         view.Comparer = Ascending;
-        view.ObserveProperty(nameof(Item.Value));
+        view.ObserveItem(nameof(Item.Value));
         var replica = new Replica<Item>(view);
 
         // Act
@@ -355,7 +355,7 @@ public sealed class ObservableViewTests
         var source = Source(1, 2);
         using var view = new ObservableView<Item>(source);
         view.Comparer = Ascending;
-        view.ObserveProperty(nameof(Item.Value));
+        view.ObserveItem(nameof(Item.Value));
         var item = new Item(3);
         source.Add(item);
         var replica = new Replica<Item>(view);
@@ -375,7 +375,7 @@ public sealed class ObservableViewTests
         var source = Source(1, 2);
         using var view = new ObservableView<Item>(source);
         view.Comparer = Ascending;
-        view.ObserveProperty(nameof(Item.Value));
+        view.ObserveItem(nameof(Item.Value));
         var item = source[0];
         source.Remove(item);
         var replica = new Replica<Item>(view);
@@ -395,7 +395,7 @@ public sealed class ObservableViewTests
         var source = new ObservableCollection<Item> { new(1), item, new(2), item };
         using var view = new ObservableView<Item>(source);
         view.Comparer = Ascending;
-        view.ObserveProperty(nameof(Item.Value));
+        view.ObserveItem(nameof(Item.Value));
         source.RemoveAt(3);
         var replica = new Replica<Item>(view);
 
@@ -415,7 +415,7 @@ public sealed class ObservableViewTests
         var source = new ObservableCollection<Item> { new(1), item, item };
         using var view = new ObservableView<Item>(source);
         view.Comparer = Ascending;
-        view.ObserveProperty(nameof(Item.Value));
+        view.ObserveItem(nameof(Item.Value));
 
         // Act
         source.Remove(item);
@@ -432,7 +432,7 @@ public sealed class ObservableViewTests
         var source = Source(1, 2);
         using var view = new ObservableView<Item>(source);
         view.Comparer = Ascending;
-        view.ObserveProperty(nameof(Item.Value));
+        view.ObserveItem(nameof(Item.Value));
         var item = new Item(3);
         source[0] = item;
         var replica = new Replica<Item>(view);
@@ -452,7 +452,7 @@ public sealed class ObservableViewTests
         var source = Source(1, 2);
         using var view = new ObservableView<Item>(source);
         view.Comparer = Ascending;
-        view.ObserveProperty(nameof(Item.Value));
+        view.ObserveItem(nameof(Item.Value));
         var item = source[0];
 
         // Act
@@ -469,7 +469,7 @@ public sealed class ObservableViewTests
         var source = Source(1, 2);
         using var view = new ObservableView<Item>(source);
         view.Comparer = Ascending;
-        view.ObserveProperty(nameof(Item.Value));
+        view.ObserveItem(nameof(Item.Value));
         var item = source[1];
         source[1] = item;
         var replica = new Replica<Item>(view);
@@ -489,7 +489,7 @@ public sealed class ObservableViewTests
         var source = new ResetCollection<Item>([new Item(1), new Item(2)]);
         using var view = new ObservableView<Item>(source);
         view.Comparer = Ascending;
-        view.ObserveProperty(nameof(Item.Value));
+        view.ObserveItem(nameof(Item.Value));
         var item = new Item(5);
         source.ResetTo([new Item(4), item]);
         var replica = new Replica<Item>(view);
@@ -509,7 +509,7 @@ public sealed class ObservableViewTests
         var source = new ResetCollection<Item>([new Item(1), new Item(2)]);
         using var view = new ObservableView<Item>(source);
         view.Comparer = Ascending;
-        view.ObserveProperty(nameof(Item.Value));
+        view.ObserveItem(nameof(Item.Value));
         var item = source[0];
 
         // Act
@@ -581,7 +581,7 @@ public sealed class ObservableViewTests
         // Arrange
         var source = Source(1, 2);
         var view = new ObservableView<Item>(source) { Comparer = Ascending };
-        view.ObserveProperty(nameof(Item.Value));
+        view.ObserveItem(nameof(Item.Value));
         var replica = new Replica<Item>(view);
 
         // Act
@@ -737,7 +737,7 @@ public sealed class ObservableViewTests
         IComparer<Item>?[] comparers = [null, Ascending, Descending];
         var source = new ObservableCollection<Item>();
         using var view = new ObservableView<Item>(source);
-        view.ObserveProperty(nameof(Item.Value));
+        view.ObserveItem(nameof(Item.Value));
         var replica = new Replica<Item>(view);
         Func<Item, bool>? filter = null;
         IComparer<Item>? comparer = null;
